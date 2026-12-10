@@ -9,13 +9,13 @@ it starts with 1 BTC of paper money and trades ETH, SOL and RAY against BTC on 1
 one decision per candle line, fills at the next open with a 0.3% fee. The score is the final BTC
 times one minus the worst drawdown.
 
-Strategy in one paragraph: per asset, a 24-candle EMA against a 72-candle EMA of closes. Buy 30% of
-holdings when the fast average stands more than 0.15% above the slow one (after a full 72-close
+Strategy in one paragraph: per asset, a 24-candle EMA against a 96-candle EMA of closes. Buy 25% of
+holdings when the fast average stands more than 0.15% above the slow one (after a full 96-close
 window, with a 4-candle cooldown after each exit); sell the whole position when the fast average
 falls back to the slow one. It trades only persistent trends, because a round trip costs about 0.6%
 in fees and every dip while holding deepens the drawdown multiplier. On the kit's practice window
-(288 steps) it makes 9 trades and scores 1.022 (F = 1.046, worst drawdown 2.4%); across 30 bootstrap
-windows resampled from the practice returns the median score is 1.017. Full reasoning, including the
+(288 steps) it makes 7 trades and scores 1.032 (F = 1.048, worst drawdown 1.5%); across 100 fresh
+bootstrap windows resampled from the practice returns the median score is 1.007. Full reasoning, including the
 alternatives that tested worse, is in [STRATEGY.md](STRATEGY.md).
 
 Run it the way the grader does:

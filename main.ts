@@ -1,5 +1,5 @@
 // BTC Ledger entry: slow trend following against BTC, sized for the score F x (1 - worst drawdown).
-// Each asset gets two exponential averages of its closes (24 and 72 candles). When the fast average is
+// Each asset gets two exponential averages of its closes (24 and 96 candles). When the fast average is
 // above the slow one by more than THR and the bot holds none of the asset, it buys BUY_PCT percent of
 // total holdings; when the fast average falls to the slow one it sells the whole position. After an
 // exit it waits COOL candles before buying again. Decisions fill at the next candle's open (0.3% fee),
@@ -17,8 +17,8 @@
 
 const STEP_MS = 15 * 60_000;
 const FAST = 24;
-const SLOW = 72;
-const BUY_PCT = 30;
+const SLOW = 96;
+const BUY_PCT = 25;
 const THR = 0.0015;
 const COOL = 4;
 // Both graded windows span 288 steps. A buy decided in the last 10 steps fills at the next open and
