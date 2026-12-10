@@ -4,6 +4,7 @@
 // total holdings; when the fast average falls to the slow one it sells the whole position. After an
 // exit it waits COOL candles before buying again. Decisions fill at the next candle's open (0.3% fee),
 // so the bot only trades persistent trends: a round trip costs about 0.6% before it has made anything.
+// Graded windows span 288 steps of 15 minutes; the final window follows the entry deadline.
 //
 // The protocol (agent-fun/btc-ledger/v1), one JSON object per line each way, nothing else on either
 // stream: one closed 15-minute candle per line in, exactly one decision line out, in lockstep,
@@ -25,6 +26,7 @@ const COOL = 4;
 // entries stop there. (On the practice window and on bootstrap resamples of it this guard changed
 // no decision; it only removes end-of-window noise trades.)
 const LAST_BUY_CLOSE = 278;
+// Answers are single-line JSON decisions, exactly one per candle line.
 const HOLD = '{"action":"hold"}\n';
 
 /** One asset's view: whether it holds some, the order its last line decided and when, and the trend state. */
