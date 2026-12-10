@@ -65,6 +65,7 @@ async function* stdinLines(): AsyncGenerator<string> {
  * BUY_PCT when it stands more than THR above it after a full slow window of closes and no cooldown.
  * A line it cannot read is answered hold without touching any state.
  */
+// Deterministic: the same candle history always yields the same answers.
 function decide(line: string): string {
   // Parse and validate the line before any state moves. The replay only ever sends well-formed
   // candles, but anything unreadable is answered hold with the views untouched, so the bot stays
@@ -119,6 +120,7 @@ function decide(line: string): string {
     v.cool = COOL;
     return '{"action":"sell","pct":100}\n';
   }
+  // Entry needs a proven uptrend and no running cooldown.
   if (!v.held && v.cool === 0 && v.closes >= SLOW && v.closes <= LAST_BUY_CLOSE && spread > THR) {
     v.pendingSide = 'buy';
     v.pendingT = t as number;
