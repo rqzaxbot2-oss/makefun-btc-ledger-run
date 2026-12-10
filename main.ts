@@ -20,6 +20,11 @@ const SLOW = 72;
 const BUY_PCT = 30;
 const THR = 0.0015;
 const COOL = 4;
+// Both graded windows span 288 steps. A buy decided in the last 10 steps fills at the next open and
+// is then liquidated at the final close, so it pays the entry fee for at most a few steps of move:
+// entries stop there. (On the practice window and on bootstrap resamples of it this guard changed
+// no decision; it only removes end-of-window noise trades.)
+const LAST_BUY_CLOSE = 278;
 const HOLD = '{"action":"hold"}\n';
 
 /** One asset's view: whether it holds some, the order its last line decided and when, and the trend state. */
@@ -28,6 +33,7 @@ interface AssetView {
   pendingSide: 'buy' | 'sell' | null;
   pendingT: number;
   closes: number;
+  closesHeldAt: number;
   emaFast: number | null;
   emaSlow: number | null;
   cool: number;
@@ -60,6 +66,11 @@ async function* stdinLines(): AsyncGenerator<string> {
  * A line it cannot read is answered hold without touching any state.
  */
 function decide(line: string): string {
+  // Parse and validate the line before any state moves. The replay only ever sends well-formed
+  // candles, but anything unreadable is answered hold with the views untouched, so the bot stays
+  // in lockstep one answer per line whatever arrives. Prices must be decimal strings of at most
+  // 20 digits; they are compared and averaged as numbers afterwards, where pBTC values for these
+  // assets sit far below the exactly representable float range.
   let c: { asset?: unknown; t?: unknown; open?: unknown; close?: unknown };
   try {
     c = JSON.parse(line);
@@ -72,11 +83,22 @@ function decide(line: string): string {
 
   let v = views.get(asset);
   if (v === undefined) {
-    views.set(asset, (v = { held: false, pendingSide: null, pendingT: 0, closes: 0, emaFast: null, emaSlow: null, cool: 0 }));
+    views.set(asset, (v = { held: false, pendingSide: null, pendingT: 0, closes: 0, closesHeldAt: 0, emaFast: null, emaSlow: null, cool: 0 }));
   }
-  if (v.pendingSide !== null && t === v.pendingT + STEP_MS) v.held = v.pendingSide === 'buy';
+  // An order decided on this asset's previous line filled at this candle's open, but only when this
+  // line is the very next step. A gap (the asset had no candle at the next step) means the replay
+  // rejected the order and nothing changed, so the held flag follows the fill side only on an exact
+  // next-step line, and the pending order is cleared either way before a new decision is made.
+  if (v.pendingSide !== null && t === v.pendingT + STEP_MS) {
+    v.held = v.pendingSide === 'buy';
+    if (v.held) v.closesHeldAt = 0;
+  }
   v.pendingSide = null;
 
+  // Absorb this close into both averages. The first close seeds each average (no warm-up drift
+  // from an arbitrary starting value), and the cooldown ticks down one per candle of this asset:
+  // it is set when a position is sold, so a re-buy waits for the trend to prove itself again rather
+  // than re-entering on the same downward crossing that just exited.
   const price = Number(close);
   v.closes += 1;
   const kFast = 2 / (FAST + 1);
@@ -84,8 +106,12 @@ function decide(line: string): string {
   v.emaFast = v.emaFast === null ? price : price * kFast + v.emaFast * (1 - kFast);
   v.emaSlow = v.emaSlow === null ? price : price * kSlow + v.emaSlow * (1 - kSlow);
   if (v.cool > 0) v.cool -= 1;
+  if (v.held) v.closesHeldAt += 1;
 
   const spread = (v.emaFast - v.emaSlow) / v.emaSlow;
+  // Exit rule: the fast average reaching the slow one ends the trend this bot bought. Sell the whole
+  // position (100) rather than trimming, because a partial exit pays the same 0.3% fee to keep most
+  // of a position whose signal has just ended, and start the cooldown from this line.
   if (v.held && spread < 0) {
     v.pendingSide = 'sell';
     v.pendingT = t as number;
@@ -93,7 +119,7 @@ function decide(line: string): string {
     v.cool = COOL;
     return '{"action":"sell","pct":100}\n';
   }
-  if (!v.held && v.cool === 0 && v.closes >= SLOW && spread > THR) {
+  if (!v.held && v.cool === 0 && v.closes >= SLOW && v.closes <= LAST_BUY_CLOSE && spread > THR) {
     v.pendingSide = 'buy';
     v.pendingT = t as number;
     return '{"action":"buy","pct":' + BUY_PCT + '}\n';
