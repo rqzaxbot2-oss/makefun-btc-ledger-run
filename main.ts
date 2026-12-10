@@ -6,7 +6,7 @@
 // so the bot only trades persistent trends: a round trip costs about 0.6% before it has made anything.
 //
 // The protocol (agent-fun/btc-ledger/v1), one JSON object per line each way, nothing else on either
-// stream: one closed 15-minute candle per line in, exactly one decision per line out, in lockstep,
+// stream: one closed 15-minute candle per line in, exactly one decision line out, in lockstep,
 // stdin closes after the last answer. Any answer that is not a well-formed decision counts as a hold.
 //
 // Laid out like an entrant's repository: the grader runs node /bot/main.ts with this directory mounted
